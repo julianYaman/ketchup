@@ -6,7 +6,8 @@
 	import { 
 		isPipSupported, 
 		createPipRenderer, 
-		startPipAnimation, 
+		startPipAnimation,
+		renderToCanvas,
 		stopPipAnimation, 
 		togglePip, 
 		setupPipListeners,
@@ -129,7 +130,7 @@
 
 	function getPipRenderState(): PipRenderState {
 		return {
-			timeText: timerState ? formatTime(timerState.remainingMs) : '25:00',
+			timeText: timerEngine ? formatTime(timerEngine.getRemainingMs()) : '25:00',
 			backgroundColor: backgroundColor,
 			textColor: textColor,
 			fontFamily: getFontStack($settings.font),
@@ -156,7 +157,8 @@
 
 	function handlePipToggle() {
 		if (pipRenderer) {
-			togglePip(pipRenderer);
+			if (!pipActive) renderToCanvas(pipRenderer, getPipRenderState());
+			void togglePip(pipRenderer);
 		}
 	}
 

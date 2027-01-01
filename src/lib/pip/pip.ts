@@ -20,7 +20,6 @@ export interface PipRenderer {
 	video: HTMLVideoElement;
 	ctx: CanvasRenderingContext2D;
 	stream: MediaStream;
-	animationFrameId: number | null;
 	paintIntervalId: ReturnType<typeof setInterval> | null;
 	isActive: boolean;
 	isVideoPlaying: boolean;
@@ -50,6 +49,10 @@ interface WebkitHTMLVideoElement extends HTMLVideoElement {
 interface CanvasCaptureTrack extends MediaStreamTrack {
 	requestFrame?: () => void;
 }
+
+const WIDTH = 400;
+const HEIGHT = 200;
+const SCALE = 3;
 
 const PIP_VIDEO_STYLE = [
 	'position:fixed',
@@ -167,8 +170,8 @@ export function createPipRenderer(): PipRenderer | null {
 	if (typeof document === 'undefined' || !canCaptureCanvasStream()) return null;
 
 	const canvas = document.createElement('canvas');
-	canvas.width = 400;
-	canvas.height = 200;
+	canvas.width = WIDTH * SCALE;
+	canvas.height = HEIGHT * SCALE;
 
 	const ctx = canvas.getContext('2d');
 	if (!ctx) return null;
@@ -192,7 +195,6 @@ export function createPipRenderer(): PipRenderer | null {
 		video,
 		ctx,
 		stream,
-		animationFrameId: null,
 		paintIntervalId: null,
 		isActive: false,
 		isVideoPlaying: false
@@ -201,6 +203,7 @@ export function createPipRenderer(): PipRenderer | null {
 	// WebKit emits a captured frame only after requestFrame() + another paint.
 	requestCanvasFrame(renderer);
 	primeCanvas(ctx, canvas);
+	ctx.scale(SCALE, SCALE);
 
 	return renderer;
 }
@@ -209,33 +212,29 @@ export function createPipRenderer(): PipRenderer | null {
  * Render the timer display to the canvas
  */
 export function renderToCanvas(renderer: PipRenderer, state: PipRenderState): void {
-	const { ctx, canvas } = renderer;
+	requestCanvasFrame(renderer);
+	const { ctx } = renderer;
 	const { timeText, backgroundColor, textColor, fontFamily, pinnedTaskText } = state;
 
 	ctx.fillStyle = backgroundColor;
-	ctx.fillRect(0, 0, canvas.width, canvas.height);
+	ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
 	ctx.fillStyle = textColor;
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
 
 	if (pinnedTaskText) {
-		const timerY = canvas.height / 2 - 25;
-		drawTimerText(ctx, timeText, canvas.width / 2, timerY, 80, fontFamily);
+		const timerY = HEIGHT / 2 - 25;
+		drawTimerText(ctx, timeText, WIDTH / 2, timerY, 80, fontFamily);
 
-		const taskY = canvas.height / 2 + 40;
+		const taskY = HEIGHT / 2 + 40;
 		setCanvasFont(ctx, 500, 24, fontFamily);
 		const checkmark = '✓';
 		const taskText = `${checkmark} Task: ${pinnedTaskText}`;
-		ctx.fillText(taskText, canvas.width / 2, taskY);
+		ctx.fillText(taskText, WIDTH / 2, taskY);
 	} else {
-		drawTimerText(ctx, timeText, canvas.width / 2, canvas.height / 2, 100, fontFamily);
+		drawTimerText(ctx, timeText, WIDTH / 2, HEIGHT / 2, 100, fontFamily);
 	}
-}
-
-function paint(renderer: PipRenderer, getState: () => PipRenderState): void {
-	requestCanvasFrame(renderer);
-	renderToCanvas(renderer, getState());
 }
 
 /**
@@ -246,20 +245,12 @@ export function startPipAnimation(
 	renderer: PipRenderer,
 	getState: () => PipRenderState
 ): void {
-	if (renderer.animationFrameId === null) {
-		const animate = () => {
-			paint(renderer, getState);
-			renderer.animationFrameId = requestAnimationFrame(animate);
-		};
-
-		renderer.animationFrameId = requestAnimationFrame(animate);
-	}
-
-	// rAF pauses in background tabs; this interval keeps MM:SS updating in PiP.
-	// It does not drive remainingMs — TimerEngine still uses timestamps.
+	// Prime playback immediately. Only active PiP needs repeated high-resolution
+	// paints, and its clock must stay fresh even when animation frames stop.
 	if (renderer.paintIntervalId === null) {
+		renderToCanvas(renderer, getState());
 		renderer.paintIntervalId = setInterval(() => {
-			paint(renderer, getState);
+			if (renderer.isActive) renderToCanvas(renderer, getState());
 		}, 250);
 	}
 
@@ -281,10 +272,6 @@ export function startPipAnimation(
  * Stop the PiP animation loop
  */
 export function stopPipAnimation(renderer: PipRenderer): void {
-	if (renderer.animationFrameId !== null) {
-		cancelAnimationFrame(renderer.animationFrameId);
-		renderer.animationFrameId = null;
-	}
 	if (renderer.paintIntervalId !== null) {
 		clearInterval(renderer.paintIntervalId);
 		renderer.paintIntervalId = null;

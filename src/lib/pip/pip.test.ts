@@ -1,3 +1,4 @@
+import { TimerEngine, formatTime } from '#lib/timer/index.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
 	getPipSupport,
@@ -29,6 +30,7 @@ function mockCanvas() {
 		getTracks: () => [track]
 	};
 	const ctx = {
+		scale: vi.fn(),
 		fillRect: vi.fn(),
 		fillText: vi.fn(),
 		fillStyle: '',
@@ -109,11 +111,14 @@ describe('createPipRenderer', () => {
 	});
 
 	it('paints the canvas, captures a stream, and attaches a hidden video', () => {
-		const { stream, track } = mockCanvas();
+		const { stream, track, ctx } = mockCanvas();
 		const renderer = createPipRenderer();
 
 		expect(renderer).not.toBeNull();
 		expect(renderer?.stream).toBe(stream);
+		expect(renderer?.canvas.width).toBe(1200);
+		expect(renderer?.canvas.height).toBe(600);
+		expect(ctx.scale).toHaveBeenCalledWith(3, 3);
 		expect(track.requestFrame).toHaveBeenCalled();
 		expect(renderer?.video.isConnected).toBe(true);
 		expect(renderer?.video.muted).toBe(true);
@@ -229,12 +234,8 @@ describe('setupPipListeners', () => {
 describe('startPipAnimation', () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
-		vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-			return setTimeout(() => cb(performance.now()), 16) as unknown as number;
-		});
-		vi.stubGlobal('cancelAnimationFrame', (id: number) => {
-			clearTimeout(id);
-		});
+		vi.stubGlobal('requestAnimationFrame', () => 1);
+		vi.stubGlobal('cancelAnimationFrame', vi.fn());
 	});
 
 	afterEach(() => {
@@ -243,27 +244,41 @@ describe('startPipAnimation', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('keeps painting on an interval so backgrounded PiP still ticks', () => {
-		mockCanvas();
+	it('shows live time without animation frames and stops painting outside PiP', () => {
+		const { ctx } = mockCanvas();
 		const renderer = createPipRenderer();
 		if (!renderer) throw new Error('expected renderer');
 		renderer.video.play = vi.fn().mockResolvedValue(undefined);
-
-		const getState = vi.fn(() => ({
-			timeText: '25:00',
+		const engine = new TimerEngine({
+			workDurationMs: 60_000,
+			pauseDurationMs: 120_000,
+			autoStartPause: true
+		});
+		engine.start();
+		startPipAnimation(renderer, () => ({
+			timeText: formatTime(engine.getRemainingMs()),
 			backgroundColor: '#000',
 			textColor: '#fff',
 			fontFamily: 'sans-serif'
 		}));
+		vi.advanceTimersByTime(1000);
+		expect(ctx.fillText).toHaveBeenCalledTimes(1);
 
-		startPipAnimation(renderer, getState);
-		expect(renderer.paintIntervalId).not.toBeNull();
-
-		getState.mockClear();
-		vi.advanceTimersByTime(250);
-		expect(getState).toHaveBeenCalled();
+		renderer.isActive = true;
+		vi.advanceTimersByTime(1250);
+		expect(ctx.fillText).toHaveBeenLastCalledWith('00:58', 200, 100);
+		engine.pause();
+		vi.advanceTimersByTime(5000);
+		expect(ctx.fillText).toHaveBeenLastCalledWith('00:58', 200, 100);
+		engine.start();
+		vi.advanceTimersByTime(57_750);
+		expect(ctx.fillText).toHaveBeenLastCalledWith('02:00', 200, 100);
 
 		stopPipAnimation(renderer);
+		ctx.fillText.mockClear();
+		vi.advanceTimersByTime(1000);
+		expect(ctx.fillText).not.toHaveBeenCalled();
+		engine.destroy();
 		destroyPipRenderer(renderer);
 	});
 });

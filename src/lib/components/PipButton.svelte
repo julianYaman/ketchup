@@ -18,8 +18,7 @@
 
 <button
 	type="button"
-	class="pip-button"
-	class:active
+	class={['pip-button', { active }]}
 	onclick={onclick}
 	disabled={!supported}
 	aria-pressed={active}

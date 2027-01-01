@@ -61,7 +61,7 @@
 <svelte:window onclick={handleClickOutside} onkeydown={handleKeydown} />
 
 {#if open}
-	<div class="todo-widget" class:closing bind:this={widgetElement} role="dialog" aria-modal="true" aria-labelledby="todo-title">
+	<div class={['todo-widget', { closing }]} bind:this={widgetElement} role="dialog" aria-modal="true" aria-labelledby="todo-title">
 		<header class="widget-header">
 			<h2 id="todo-title">{t('todoTitle')}</h2>
 			<button
@@ -97,11 +97,10 @@
 				<p class="empty-message">{t('todoEmpty')}</p>
 			{:else}
 				{#each $todoStore as todo (todo.id)}
-					<div class="todo-item" class:completed={todo.completed} class:pinned={todo.pinned}>
+					<div class={['todo-item', { completed: todo.completed, pinned: todo.pinned }]}>
 						<button
 							type="button"
-							class="check-button"
-							class:checked={todo.completed}
+							class={['check-button', { checked: todo.completed }]}
 							onclick={(e) => { e.stopPropagation(); todoStore.toggleComplete(todo.id); }}
 							aria-label={todo.completed ? t('buttonMarkIncomplete') : t('buttonMarkComplete')}
 						>
@@ -123,8 +122,7 @@
 							{#if !todo.completed}
 								<button
 									type="button"
-									class="action-button pin-button"
-									class:active={todo.pinned}
+									class={['action-button pin-button', { active: todo.pinned }]}
 									onclick={(e) => { e.stopPropagation(); todoStore.togglePin(todo.id); }}
 									aria-label={todo.pinned ? t('buttonUnpin') : t('buttonPin')}
 									title={todo.pinned ? t('buttonUnpin') : t('buttonPin')}

@@ -15,8 +15,7 @@
 
 <button
 	type="button"
-	class="play-pause-button"
-	class:playing={isPlaying}
+	class={['play-pause-button', { playing: isPlaying }]}
 	onclick={onclick}
 	aria-pressed={isPlaying}
 	aria-label={t('ariaPlayPauseToggle')}

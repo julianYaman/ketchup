@@ -57,6 +57,16 @@ export class TimerEngine {
 		return this.state;
 	}
 
+	// PiP can still paint while background tabs suspend animation frames.
+	getRemainingMs(): number {
+		if (this.state.status !== 'running' || this.startTimestamp === null) {
+			return this.state.remainingMs;
+		}
+
+		const elapsed = this.elapsedBeforePause + (Date.now() - this.startTimestamp);
+		return Math.max(0, this.state.totalMs - elapsed);
+	}
+
 	/**
 	 * Update configuration
 	 */
@@ -103,11 +113,9 @@ export class TimerEngine {
 	pause(): void {
 		if (this.state.status === 'running') {
 			this.stopActiveTiming();
-			// Calculate elapsed time and store it
-			if (this.startTimestamp !== null) {
-				const elapsed = Date.now() - this.startTimestamp;
-				this.elapsedBeforePause += elapsed;
-			}
+			const remainingMs = this.getRemainingMs();
+			this.elapsedBeforePause = this.state.totalMs - remainingMs;
+			this.state = { ...this.state, remainingMs };
 			this.startTimestamp = null;
 			this.state = timerReducer(this.state, { type: 'PAUSE' }, this.config);
 			this.notify();
@@ -220,12 +228,7 @@ export class TimerEngine {
 	private updateRemainingTime(): void {
 		if (this.state.status !== 'running' || this.startTimestamp === null) return;
 
-		const now = Date.now();
-		const elapsedSinceStart = now - this.startTimestamp;
-		const totalElapsed = this.elapsedBeforePause + elapsedSinceStart;
-		const remaining = Math.max(0, this.state.totalMs - totalElapsed);
-
-		// Only notify if the displayed value would change (every ~100ms is enough)
+		const remaining = this.getRemainingMs();
 		const oldSeconds = Math.ceil(this.state.remainingMs / 1000);
 		const newSeconds = Math.ceil(remaining / 1000);
 
