@@ -8,8 +8,6 @@ export const strings = {
 
 	audioTitle: 'Focus audio',
 	audioForest: 'Forest',
-	audioLofi: 'Lo-fi',
-	audioCafe: 'Café',
 	audioOff: 'Turn off',
 	audioShuffle: 'Shuffle',
 	audioFavorite: 'Favorite forest',
@@ -17,7 +15,7 @@ export const strings = {
 	audioYoutube: 'YouTube',
 	audioLink: 'YouTube video or livestream URL',
 	audioLoad: 'Load',
-	audioNotice: 'Lo-fi, Café and custom links load YouTube. Keep the player visible to listen.',
+	audioNotice: 'Loading a link connects to YouTube. Keep the player visible to listen.',
 	audioHint: 'Forest plays during work sessions. You can also listen now.',
 	audioListen: 'Listen now',
 	audioPause: 'Pause audio',

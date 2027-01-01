@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mount, tick, unmount } from 'svelte';
 import { settings, getSettings } from '#lib/stores/index.js';
-import { presets } from '#lib/audio/index.js';
 import FocusAudio from './FocusAudio.svelte';
 
 let component: FocusAudio;
@@ -53,6 +52,13 @@ it('only starts on selection, shuffles and follows timer transitions until disab
 	expect(play).toHaveBeenCalledTimes(3);
 });
 
+async function loadVideo(url: string) {
+	const input = document.querySelector<HTMLInputElement>('#focus-audio form input')!;
+	input.value = url;
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	await click('Load');
+}
+
 it('stops forest playback when switching to the embedded player and cleans it up', async () => {
 	const destroy = vi.fn();
 	const pauseVideo = vi.fn();
@@ -60,17 +66,17 @@ it('stops forest playback when switching to the embedded player and cleans it up
 	vi.stubGlobal('YT', { Player });
 	vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
 	await click('Forest');
-	await click('Lo-fi');
+	await loadVideo('https://youtu.be/abc12345678');
 	expect(getSettings().audio.forest).toBeNull();
 	expect(pause).toHaveBeenCalled();
-	expect(Player).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ videoId: presets.lofi }));
+	expect(Player).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ videoId: 'abc12345678' }));
 	pauseVideo.mockClear();
 	vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
 	document.dispatchEvent(new Event('visibilitychange'));
 	expect(pauseVideo).toHaveBeenCalledOnce();
-	await click('Café');
+	await loadVideo('https://www.youtube.com/live/xyz12345678');
 	expect(destroy).toHaveBeenCalledOnce();
-	expect(Player).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ videoId: presets.cafe }));
+	expect(Player).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ videoId: 'xyz12345678' }));
 });
 
 it('recovers from a rejected play request and remembers favorites', async () => {

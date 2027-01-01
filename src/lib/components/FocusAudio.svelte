@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy, tick, untrack } from 'svelte';
-	import { forests, randomForest, presets, youtubeId } from '#lib/audio/index.js';
+	import { forests, randomForest, youtubeId } from '#lib/audio/index.js';
 	import { settings, type Settings } from '#lib/stores/index.js';
 	import { t } from '#lib/i18n/index.js';
 	import YouTubePlayer from './YouTubePlayer.svelte';
@@ -120,11 +120,7 @@
 			<strong>{t('audioTitle')}</strong>
 			<button type="button" aria-label={t('audioClose')} onclick={close}>×</button>
 		</header>
-		<div class="row">
-			<button type="button" aria-pressed={!!forest} onclick={() => chooseForest(forest?.id ?? randomForest().id)}>{t('audioForest')}</button>
-			<button type="button" aria-pressed={video === presets.lofi} onclick={() => showVideo(presets.lofi)}>{t('audioLofi')}</button>
-			<button type="button" aria-pressed={video === presets.cafe} onclick={() => showVideo(presets.cafe)}>{t('audioCafe')}</button>
-		</div>
+		<button type="button" aria-pressed={!!forest} onclick={() => chooseForest(forest?.id ?? randomForest().id)}>{t('audioForest')}</button>
 		{#if forest}
 			<div class="row">
 				<select aria-label={t('audioForest')} value={forest.id} onchange={e => chooseForest(e.currentTarget.value)}>

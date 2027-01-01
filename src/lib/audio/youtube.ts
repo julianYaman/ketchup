@@ -1,7 +1,5 @@
 /// <reference types="youtube" />
 
-export const presets = { lofi: 'lTRiuFIWV54', cafe: 'h2zkV-l_TbY' };
-
 export function youtubeId(input: string): string | null {
 	try {
 		const url = new URL(input);
