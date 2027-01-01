@@ -14,7 +14,7 @@ beforeEach(async () => {
 	vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 	component = mount(FocusAudio, {
 		target: document.body,
-		props: { open: true, covered: false, close: vi.fn(), video: null }
+		props: { open: true, close: vi.fn() }
 	});
 	await tick();
 });
@@ -22,7 +22,6 @@ beforeEach(async () => {
 afterEach(async () => {
 	await unmount(component);
 	vi.restoreAllMocks();
-	vi.unstubAllGlobals();
 	vi.clearAllMocks();
 });
 
@@ -36,7 +35,6 @@ async function click(label: string) {
 it('only starts on selection, shuffles and follows timer transitions until disabled', async () => {
 	component.followTimer(true);
 	expect(play).not.toHaveBeenCalled();
-	expect(document.querySelector('script[src*="youtube"]')).toBeNull();
 	await click('Forest');
 	const first = getSettings().audio.forest;
 	expect(first).toBeTruthy();
@@ -50,33 +48,6 @@ it('only starts on selection, shuffles and follows timer transitions until disab
 	await click('Turn off');
 	component.followTimer(true);
 	expect(play).toHaveBeenCalledTimes(3);
-});
-
-async function loadVideo(url: string) {
-	const input = document.querySelector<HTMLInputElement>('#focus-audio form input')!;
-	input.value = url;
-	input.dispatchEvent(new Event('input', { bubbles: true }));
-	await click('Load');
-}
-
-it('stops forest playback when switching to the embedded player and cleans it up', async () => {
-	const destroy = vi.fn();
-	const pauseVideo = vi.fn();
-	const Player = vi.fn(class { destroy = destroy; pauseVideo = pauseVideo; });
-	vi.stubGlobal('YT', { Player });
-	vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
-	await click('Forest');
-	await loadVideo('https://youtu.be/abc12345678');
-	expect(getSettings().audio.forest).toBeNull();
-	expect(pause).toHaveBeenCalled();
-	expect(Player).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ videoId: 'abc12345678' }));
-	pauseVideo.mockClear();
-	vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
-	document.dispatchEvent(new Event('visibilitychange'));
-	expect(pauseVideo).toHaveBeenCalledOnce();
-	await loadVideo('https://www.youtube.com/live/xyz12345678');
-	expect(destroy).toHaveBeenCalledOnce();
-	expect(Player).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ videoId: 'xyz12345678' }));
 });
 
 it('recovers from a rejected play request and remembers favorites', async () => {

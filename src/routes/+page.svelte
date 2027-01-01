@@ -42,7 +42,6 @@
 
 	let focusAudio: FocusAudio | undefined = $state();
 	let audioOpen = $state(false);
-	let video = $state<string | null>(null);
 	let audioButton: HTMLButtonElement;
 	function closeAudio() {
 		audioOpen = false;
@@ -217,7 +216,7 @@
 			return;
 		}
 		if (e.target instanceof Element && (e.target.closest('#focus-audio') ||
-			(e.key === ' ' && e.target.closest('#audio-toggle, #focus-video')))) return;
+			(e.key === ' ' && e.target.closest('#audio-toggle')))) return;
 		if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
 			e.preventDefault();
 			if (shortcutsOpen) {
@@ -309,8 +308,7 @@
 					onclick={handlePipToggle} 
 				/>
 			</div>
-			<FocusAudio bind:this={focusAudio} bind:video open={audioOpen} close={closeAudio}
-				covered={settingsOpen || shortcutsOpen || todoOpen} />
+			<FocusAudio bind:this={focusAudio} open={audioOpen} close={closeAudio} />
 		</div>
 	{:else}
 		<div class="loading">Loading...</div>
@@ -318,7 +316,7 @@
 
 	<div class="top-buttons">
 		<button type="button" bind:this={audioButton} id="audio-toggle"
-			class={{ active: !!video || !!$settings.audio.forest }}
+			class={{ active: !!$settings.audio.forest }}
 			aria-expanded={audioOpen} aria-label={t('audioTitle')} title={t('audioTitle')}
 			onclick={() => audioOpen = !audioOpen}>
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -407,8 +405,6 @@
 		background: #ffffff20;
 	}
 	#audio-toggle:focus-visible { opacity: 1; outline: 3px solid white; }
-	.app:has(:global(#focus-video)) { padding-block: 6rem; }
-	.app:has(:global(#focus-video)) .timer-container { gap: 1rem; }
 	.top-buttons {
 		position: fixed;
 		top: 1rem;

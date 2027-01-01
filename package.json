@@ -18,7 +18,6 @@
 		"@sveltejs/kit": "^3.7.1",
 		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@testing-library/svelte": "^5.4.2",
-		"@types/youtube": "^0.3.0",
 		"jsdom": "^29.1.1",
 		"svelte": "^5.64.0",
 		"svelte-check": "^4.8.2",

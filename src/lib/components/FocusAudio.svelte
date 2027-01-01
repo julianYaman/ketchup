@@ -1,21 +1,15 @@
 <script lang="ts">
-	import { onDestroy, tick, untrack } from 'svelte';
-	import { forests, randomForest, youtubeId } from '#lib/audio/index.js';
+	import { onDestroy, untrack } from 'svelte';
+	import { forests, randomForest } from '#lib/audio/index.js';
 	import { settings, type Settings } from '#lib/stores/index.js';
 	import { t } from '#lib/i18n/index.js';
-	import YouTubePlayer from './YouTubePlayer.svelte';
 
-	let { open, covered, close, video = $bindable(null) }: {
+	let { open, close }: {
 		open: boolean;
-		covered: boolean;
 		close: () => void;
-		video: string | null;
 	} = $props();
 
 	let panel: HTMLElement | undefined = $state();
-	let embed: YouTubePlayer | undefined = $state();
-	let url = $state('');
-	let invalid = $state(false);
 	let error = $state(false);
 	let playing = $state(false);
 	let audio: HTMLAudioElement | undefined;
@@ -70,32 +64,18 @@
 	// Run directly from the timer subscription so a start gesture reaches play().
 	export function followTimer(workRunning: boolean) {
 		if (workRunning && forest) play(forest.id);
-		if (!workRunning) {
-			stop(true);
-			embed?.pause();
-		}
+		if (!workRunning) stop(true);
 	}
 
 	function chooseForest(id: string) {
-		video = null;
 		save({ forest: id });
 		play(id);
 	}
 
 	function turnOff() {
 		stop();
-		video = null;
 		error = false;
 		save({ forest: null });
-	}
-
-	function showVideo(id: string | null) {
-		invalid = !id;
-		if (!id) return;
-		turnOff();
-		video = id;
-		close();
-		void tick().then(() => document.getElementById('focus-video')?.scrollIntoView?.({ block: 'nearest' }));
 	}
 
 	$effect(() => {
@@ -141,27 +121,12 @@
 			</div>
 			<small>{t('audioHint')} <a href="/audio/credits.md" target="_blank" rel="noreferrer">{t('audioCredits')}</a></small>
 			{#if error}<small role="alert">{t('audioFailure')}</small>{/if}
+			<button type="button" onclick={turnOff}>{t('audioOff')}</button>
 		{/if}
-		<form class="row" onsubmit={e => { e.preventDefault(); showVideo(youtubeId(url)); }}>
-			<input aria-label={t('audioLink')} placeholder={t('audioLink')} bind:value={url} oninput={() => invalid = false} />
-			<button type="submit">{t('audioLoad')}</button>
-		</form>
-		{#if invalid}<small role="alert">{t('audioInvalid')}</small>{/if}
-		<small>{t('audioNotice')}</small>
-		{#if forest || video}<button type="button" onclick={turnOff}>{t('audioOff')}</button>{/if}
 	</section>
 {/if}
 
-{#if video}
-	<div id="focus-video">
-		{#key video}
-			<YouTubePlayer bind:this={embed} id={video} covered={covered || open} close={turnOff} />
-		{/key}
-	</div>
-{/if}
-
 <style>
-	#focus-video { width: min(480px, 100%); margin: auto; }
 	section {
 		position: fixed;
 		top: min(6rem, 18vh);
