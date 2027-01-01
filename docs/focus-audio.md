@@ -1,40 +1,53 @@
-# Focus music and ambient sound
+# Focus audio for Ketchup
 
-Draft proposal for [issue #16](https://github.com/julianYaman/ketchup/issues/16).
+Draft implementation proposal for [issue #16](https://github.com/julianYaman/ketchup/issues/16).
 
 ## First release
 
-Give people a quiet soundtrack for work sessions. Start with one original instrumental loop, café ambience and white noise. Keep **Off** as the default. Serve the tracks from Ketchup and load only the selected track on demand. This keeps the timer usable without an account, a third-party player or a connection to a streaming service.
+A music button beside Settings opens a panel with two tabs, **Sounds** and **YouTube**. Opening a tab only changes the view. Starting a new source stops the previous one. The default is **Off**. The completion bell keeps its own setting.
 
-Add a music button beside the existing settings controls. It opens a small panel with a single-choice track list, a preview button and a volume slider. Show the selected track and playback state separately so someone can tell whether a selection is waiting for the next work session. Keep the completion bell under its own setting.
+- **Sounds** offers Lo-fi, Forest and Café. Select a sound, preview it for ten seconds or adjust its volume. Close the panel and keep listening while working in another tab.
+- **YouTube** accepts a video or livestream link. Choose **Load video**, then press Play in the visible player. Closing the picker leaves the player beside the timer on desktop or below it on mobile. Closing the player stops the video.
+- Show a compact now-playing label and a stop button outside the panel. Keep keyboard focus visible, return focus to the opener on Escape and let form controls and the player handle their own keystrokes.
 
-| User action or timer event | Expected sound |
-| --- | --- |
-| Open or reload Ketchup | Restore the selection and volume silently. |
-| Select a track while idle or on break | Save it for the next work session. Preview plays a ten-second sample and stops on close. |
-| Start work by button or Space | End any preview and play the selected track on a loop. |
-| Change tracks during work | Fade to the new track. Only the most recent selection may continue playing. |
-| Pause and resume work | Fade out, retain the position and resume there. |
-| Finish work | Fade out and rewind. Ring the bell once if enabled. Keep the break quiet, including auto-started breaks. |
-| Skip a break or reset the timer | Stay silent until the user starts work again. |
-| Select Off | Stop playback and previews immediately. Leave the timer and bell unchanged. |
+## Built-in tracks
 
-## Implementation order
+| Sound | Audio brief | Initial loop length |
+| --- | --- | --- |
+| Lo-fi | Original instrumental beat, warm keys, no vocals, steady dynamics | 3–5 minutes |
+| Forest | Leaves, light wind and occasional distant birds, no sharp calls | 90–120 seconds |
+| Café | Soft room chatter and cups, no intelligible conversations or background songs | 90–120 seconds |
 
-1. **Validate the audio experience.** Try one local loop on desktop and mobile before adding the full set. Check the loop seam, perceived loudness, file size, background playback and whether the bell remains audible. Record provenance and redistribution rights for each asset.
-2. **Build playback in isolation.** Create one browser-only audio controller on mount and dispose of it on teardown. Start playback from a user gesture. Use a short gain ramp for fades. Cancel pending previews, loads and fades when the requested track changes. On load failure or blocked playback, show a retry action and keep the timer running.
-3. **Connect the timer and settings.** Observe phase and status transitions in the page shell. Ignore ordinary countdown updates. Keep audio out of the reducer and the muted PiP stream. Migrate settings from version 3 to 4 under the existing storage key. Validate track IDs, clamp finite volume levels to 0–100 and default to Off at 30%. Preserve existing preferences and never persist playback state.
-4. **Add accessible controls.** Use native radio controls and a labeled range input. Support keyboard navigation, Escape and focus return. Keep Space and arrow keys local to the panel while adjusting controls. Put labels and error messages in the string catalog.
+Produce original loops or obtain recordings licensed for redistribution. Keep credits and rights information with the assets. Match perceived loudness, trim the loop boundaries and listen through several repeats on headphones. Encode stereo MP3s at 128 kbps initially. A four-minute track costs about 3.8 MB for a full download.
 
-## Custom music
+Store the files under `static/audio/` with a typed catalog of IDs, translation keys and local URLs in `src/lib/audio/`. Use one reusable HTMLAudioElement with loop enabled and preload set to none. Assign a source only on preview or playback. Let the browser stream the file instead of decoding the whole library into memory. Check for MP3 loop gaps on target devices before deciding whether to use Web Audio for precise looping and gain ramps.
 
-Issue #16 also requests user-selected YouTube videos and livestreams. Evaluate this separately with a visible, opt-in official player. Before committing to an integration, check current provider rules, background playback, mobile behavior and competition with timer PiP. Test a disabled embed and an ended stream. Load no provider resources before the user opts in.
+## YouTube in the first release
 
-An alternative for personal music is a local file picker. Play the chosen file on the device, release the object URL on replacement or teardown and explain that the user must select it again after reloading. This gives people a way to use their own music without sending it to a service.
+Use the [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference). No search service, account or backend is needed for pasted links.
 
-## Verification before release
+1. Parse HTTPS links with the URL API. Allow exact YouTube hosts and extract an 11-character video ID from watch, youtu.be or live links. Reject arbitrary iframe markup, lookalike domains and playlist-only links. Construct the player from the ID and discard other parameters.
+2. Explain that loading a video connects to YouTube. Load the API and create the player only after explicit confirmation. Set the page origin, keep native controls and branding visible, and cue the video without autoplay. Do not persist the URL or load a player on refresh.
+3. Aim for 480 × 270 on desktop. Keep the viewport at least 200 × 200 with room for all controls. Offer a link to YouTube if space is insufficient or embedding is disabled.
+4. Follow [YouTube developer policies, section III.E](https://developers.google.com/youtube/terms/developer-policies). Keep the player visible and unobstructed. Pause when the document is hidden, the player scrolls out of view or a modal would cover it. Require manual playback on return. Never extract audio, hide the playing iframe or route it through timer PiP.
+5. Handle an unavailable video, a blocked embed, network failure or the end of a livestream without interrupting the timer. Show a short explanation and allow a different link or a built-in sound.
 
-- Cover the table above with fake media and clocks, including rapid track switches, a late play promise and a failed load.
-- Test version 3 migration, invalid preferences and reset to defaults. Run `npm test`, `npm run check` and `npm run build`.
-- On desktop Chrome, Safari and iOS Safari, run a work session with PiP open and the page backgrounded. Check countdown accuracy, pause and resume, the completion bell and a silent break.
-- Verify that Off downloads no tracks and that a keyboard user can operate the panel without accidentally starting the timer.
+## Timer behavior
+
+| Event | Built-in sound | YouTube |
+| --- | --- | --- |
+| Reload | Restore selection and volume silently | No connection |
+| Start or resume work | Play the selected loop from the user gesture | User presses Play in the player |
+| Pause work | Fade out and retain position | Pause |
+| Finish work or reset | Stop and rewind | Pause |
+| Break | Stay silent unless previewing | Stay paused unless manually played |
+| Switch away with timer PiP | Continue where supported | Pause when the page is hidden |
+| Off | Stop playback and previews | Destroy the player |
+
+## Integration and tests
+
+- Mount a single audio controller in the page shell. Use separate local and YouTube adapters. Invalidate pending loads, previews and fades on source changes. Dispose of both adapters on teardown. A failed play request should offer a retry and leave the timer running.
+- Observe phase and status transitions only. Keep the reducer, timer clock, completion bell and muted PiP stream independent. Never restart a track on a countdown tick.
+- Migrate settings from version 3 to 4 under the existing key. Save only the built-in selection and its volume. Default to Off and 30%, validate IDs and clamp finite volume to 0–100. Clear the active built-in selection when switching to YouTube. Put user-facing text in the string catalog.
+- Unit-test URL parsing, settings migration, switching sources during a pending load, autoplay rejection, preview cancellation, phase transitions and teardown. Mock the iframe API in tests.
+- Verify zero audio downloads and zero YouTube requests before opt-in. Test loop seams, the bell, keyboard navigation, hidden tabs, timer PiP and narrow layouts in Chrome, Safari and iOS Safari. Run `npm test`, `npm run check` and `npm run build` before shipping.
