@@ -2,7 +2,7 @@ import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
 	plugins: [
 		sveltekit({
 			adapter: adapter({
@@ -11,9 +11,10 @@ export default defineConfig({
 			})
 		})
 	],
+	resolve: mode === 'test' ? { conditions: ['browser'] } : undefined,
 	test: {
 		include: ['src/**/*.{test,spec}.{js,ts}'],
 		environment: 'jsdom',
 		globals: true
 	}
-});
+}));

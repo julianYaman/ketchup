@@ -6,6 +6,20 @@ export const strings = {
 	// App
 	appTitle: 'Ketchup - Pomodoro Focus Timer',
 
+	audioTitle: 'Focus audio',
+	audioForest: 'Forest',
+	audioOff: 'Turn off',
+	audioShuffle: 'Shuffle',
+	audioFavorite: 'Favorite forest',
+	audioVolume: 'Forest volume',
+	audioHint: 'Forest plays during work sessions. You can also listen now.',
+	audioListen: 'Listen now',
+	audioPause: 'Pause audio',
+	audioFailure: 'Could not play this recording. Try another forest.',
+	audioClose: 'Close audio panel',
+	audioCredits: 'Recording credits',
+	audioSource: 'Field recording by',
+
 	// Phases
 	phaseWork: 'Work',
 	phasePause: 'Break',
@@ -42,7 +56,7 @@ export const strings = {
 	settingsWorkDuration: 'Work Duration (minutes)',
 	settingsPauseDuration: 'Break Duration (minutes)',
 	settingsAutoStartPause: 'Auto-start break after work',
-	settingsEnableSounds: 'Enable Sounds',
+	settingsEnableSounds: 'Play completion bell',
 	settingsFontStyle: 'Font Style',
 	settingsWorkColor: 'Work Background Color',
 	settingsPauseColor: 'Break Background Color',

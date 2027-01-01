@@ -9,3 +9,4 @@ export { default as SkipButton } from './SkipButton.svelte';
 export { default as TodoButton } from './TodoButton.svelte';
 export { default as TodoModal } from './TodoModal.svelte';
 export { default as PinnedTask } from './PinnedTask.svelte';
+export { default as FocusAudio } from './FocusAudio.svelte';
