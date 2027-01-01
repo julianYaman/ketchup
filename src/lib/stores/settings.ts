@@ -1,3 +1,4 @@
+import { validateAudio } from '#lib/audio/index.js';
 import { writable, derived, get } from 'svelte/store';
 import type { TimerConfig } from '#lib/timer/index.js';
 import { minutesToMs, validateDurationMinutes } from '#lib/timer/index.js';
@@ -9,7 +10,8 @@ const STORAGE_KEY = 'pomodoro.settings.v1';
  * Settings schema with versioning for future migrations
  */
 export interface Settings {
-	version: 3;
+	version: 4;
+	audio: ReturnType<typeof validateAudio>;
 	workMinutes: number;
 	pauseMinutes: number;
 	autoStartPause: boolean;
@@ -26,7 +28,8 @@ export interface Settings {
  * Default settings
  */
 export const defaultSettings: Settings = {
-	version: 3,
+	version: 4,
+	audio: validateAudio(null),
 	workMinutes: 25,
 	pauseMinutes: 5,
 	autoStartPause: true,
@@ -84,7 +87,8 @@ function validateSettings(stored: unknown): Settings {
 		: { ...defaultSettings.colors };
 
 	return {
-		version: 3,
+		version: 4,
+		audio: validateAudio(s.audio),
 		workMinutes,
 		pauseMinutes,
 		autoStartPause: typeof s.autoStartPause === 'boolean' ? s.autoStartPause : defaultSettings.autoStartPause,

@@ -17,6 +17,7 @@
 	} from '#lib/pip/index.js';
 	import { t } from '#lib/i18n/index.js';
 	import {
+		FocusAudio,
 		TimerDisplay,
 		PlayPauseButton,
 		PipButton,
@@ -38,6 +39,15 @@
 	let pipRenderer: PipRenderer | null = $state(null);
 	let pipSupported = $state(false);
 	let pipActive = $state(false);
+
+	let focusAudio: FocusAudio | undefined = $state();
+	let audioOpen = $state(false);
+	let video = $state<string | null>(null);
+	let audioButton: HTMLButtonElement;
+	function closeAudio() {
+		audioOpen = false;
+		audioButton.focus({ preventScroll: true });
+	}
 
 	let settingsOpen = $state(false);
 	let shortcutsOpen = $state(false);
@@ -74,6 +84,9 @@
 		let previousState: TimerState | null = null;
 		
 		const unsubscribe = timerEngine.subscribe((state) => {
+			if (previousState?.status !== state.status || previousState.phase !== state.phase) {
+				focusAudio?.followTimer(state.phase === 'work' && state.status === 'running');
+			}
 			if (shouldPlayPhaseBell(previousState, state)) {
 				playBell();
 			}
@@ -192,7 +205,19 @@
 		}
 	}
 
+	function dismissAudio(e: PointerEvent) {
+		if (audioOpen && e.target instanceof Element && !e.target.closest('#focus-audio, #audio-toggle')) {
+			audioOpen = false;
+		}
+	}
+
 	function handleKeydown(e: KeyboardEvent) {
+		if (audioOpen && e.key === 'Escape') {
+			closeAudio();
+			return;
+		}
+		if (e.target instanceof Element && (e.target.closest('#focus-audio') ||
+			(e.key === ' ' && e.target.closest('#audio-toggle, #focus-video')))) return;
 		if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
 			e.preventDefault();
 			if (shortcutsOpen) {
@@ -260,7 +285,7 @@
 	<script defer src="https://cloud.umami.is/script.js" data-website-id="6e2a3b0d-6caa-4ed6-acc2-2075d903214c"></script>
 </svelte:head>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} onpointerdown={dismissAudio} />
 
 <main 
 	class="app" 
@@ -284,12 +309,24 @@
 					onclick={handlePipToggle} 
 				/>
 			</div>
+			<FocusAudio bind:this={focusAudio} bind:video open={audioOpen} close={closeAudio}
+				covered={settingsOpen || shortcutsOpen || todoOpen} />
 		</div>
 	{:else}
 		<div class="loading">Loading...</div>
 	{/if}
 
 	<div class="top-buttons">
+		<button type="button" bind:this={audioButton} id="audio-toggle"
+			class={{ active: !!video || !!$settings.audio.forest }}
+			aria-expanded={audioOpen} aria-label={t('audioTitle')} title={t('audioTitle')}
+			onclick={() => audioOpen = !audioOpen}>
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+				<path d="M3 15v-3a9 9 0 0 1 18 0v3" />
+				<rect x="3" y="12" width="5" height="9" rx="2" />
+				<rect x="16" y="12" width="5" height="9" rx="2" />
+			</svg>
+		</button>
 		<KeyboardShortcutsButton onclick={handleShortcutsOpen} />
 		<SettingsButton onclick={handleSettingsOpen} />
 	</div>
@@ -352,6 +389,26 @@
 		gap: 1rem;
 	}
 
+	#audio-toggle {
+		display: grid;
+		place-items: center;
+		width: 72px;
+		height: 72px;
+		border: none;
+		border-radius: 18px;
+		color: white;
+		background: transparent;
+		opacity: 0.5;
+		cursor: pointer;
+	}
+	#audio-toggle svg { width: 36px; }
+	#audio-toggle:hover, #audio-toggle.active, #audio-toggle[aria-expanded="true"] {
+		opacity: 1;
+		background: #ffffff20;
+	}
+	#audio-toggle:focus-visible { opacity: 1; outline: 3px solid white; }
+	.app:has(:global(#focus-video)) { padding-block: 6rem; }
+	.app:has(:global(#focus-video)) .timer-container { gap: 1rem; }
 	.top-buttons {
 		position: fixed;
 		top: 1rem;
