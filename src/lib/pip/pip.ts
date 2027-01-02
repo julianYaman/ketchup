@@ -15,6 +15,9 @@
  *   and paint again so WebKit emits the first captured frame.
  */
 
+import type { TimerEngine } from '#lib/timer/index.js';
+import { bindPipControls } from './controls';
+
 export interface PipRenderer {
 	canvas: HTMLCanvasElement;
 	video: HTMLVideoElement;
@@ -393,17 +396,22 @@ export async function togglePip(renderer: PipRenderer): Promise<boolean> {
 export function setupPipListeners(
 	renderer: PipRenderer,
 	onEnter?: () => void,
-	onLeave?: () => void
+	onLeave?: () => void,
+	engine?: TimerEngine
 ): () => void {
 	const video = asWebkitVideo(renderer.video);
 
+	let releaseControls: (() => void) | null = null;
 	const handleEnter = () => {
+		if (engine) releaseControls ??= bindPipControls(video, engine);
 		renderer.isActive = true;
 		onEnter?.();
 	};
 
 	const handleLeave = () => {
 		renderer.isActive = false;
+		releaseControls?.();
+		releaseControls = null;
 		onLeave?.();
 	};
 
@@ -416,7 +424,9 @@ export function setupPipListeners(
 	};
 
 	const handlePause = () => {
-		if (renderer.isActive && renderer.video.paused) {
+		// A browser may pause the stream directly without sending a media action.
+		const keepPlaying = !releaseControls || engine?.getState().status === 'running';
+		if (keepPlaying && renderer.isActive && video.paused) {
 			void renderer.video.play().catch(() => {
 				// Ignore; iOS may reject play() outside a gesture.
 			});
@@ -429,6 +439,7 @@ export function setupPipListeners(
 	renderer.video.addEventListener('pause', handlePause);
 
 	return () => {
+		releaseControls?.();
 		renderer.video.removeEventListener('enterpictureinpicture', handleEnter);
 		renderer.video.removeEventListener('leavepictureinpicture', handleLeave);
 		renderer.video.removeEventListener('webkitpresentationmodechanged', handleWebkitPresentation);
