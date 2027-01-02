@@ -39,6 +39,7 @@
 	let pipRenderer: PipRenderer | null = $state(null);
 	let pipSupported = $state(false);
 	let pipActive = $state(false);
+	let cleanupPipListeners: (() => void) | undefined;
 
 	let focusAudio: FocusAudio | undefined = $state();
 	let audioOpen = $state(false);
@@ -98,15 +99,14 @@
 		if (pipSupported) {
 			pipRenderer = createPipRenderer();
 			if (pipRenderer) {
-				const cleanupListeners = setupPipListeners(
+				cleanupPipListeners = setupPipListeners(
 					pipRenderer,
 					() => { pipActive = true; },
-					() => { pipActive = false; }
+					() => { pipActive = false; },
+					timerEngine
 				);
 
 				startPipAnimation(pipRenderer, getPipRenderState);
-
-				(pipRenderer as any)._cleanupListeners = cleanupListeners;
 			}
 		}
 
@@ -132,9 +132,7 @@
 			timerEngine.destroy();
 		}
 		if (pipRenderer) {
-			if ((pipRenderer as any)._cleanupListeners) {
-				(pipRenderer as any)._cleanupListeners();
-			}
+			cleanupPipListeners?.();
 			stopPipAnimation(pipRenderer);
 			destroyPipRenderer(pipRenderer);
 		}

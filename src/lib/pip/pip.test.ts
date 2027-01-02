@@ -244,6 +244,102 @@ describe('startPipAnimation', () => {
 		vi.restoreAllMocks();
 	});
 
+	it.each(['standard', 'webkit'])('syncs %s PiP actions with the engine until exit', (api) => {
+		const { ctx } = mockCanvas();
+		const renderer = createPipRenderer()!;
+		const { video } = renderer;
+		let paused = false;
+		Object.defineProperty(video, 'paused', { get: () => paused });
+		video.play = vi.fn(async () => { paused = false; });
+		video.pause = vi.fn(() => {
+			paused = true;
+			video.dispatchEvent(new Event('pause'));
+		});
+		const handlers = new Map<string, () => void>();
+		const session = {
+			playbackState: 'none',
+			setActionHandler(action: string, handler: (() => void) | null) {
+				if (handler) handlers.set(action, handler);
+				else handlers.delete(action);
+			}
+		};
+		vi.stubGlobal('navigator', { mediaSession: session });
+		const engine = new TimerEngine({
+			workDurationMs: 60_000, pauseDurationMs: 120_000, autoStartPause: false
+		});
+		const cleanup = setupPipListeners(renderer, undefined, undefined, engine);
+		const present = (enter: boolean) => {
+			if (api === 'webkit') {
+				asWebkit(video).webkitPresentationMode = enter ? 'picture-in-picture' : 'inline';
+				video.dispatchEvent(new Event('webkitpresentationmodechanged'));
+			} else {
+				video.dispatchEvent(new Event(enter ? 'enterpictureinpicture' : 'leavepictureinpicture'));
+			}
+		};
+		startPipAnimation(renderer, () => ({
+			timeText: formatTime(engine.getRemainingMs()), backgroundColor: '#000',
+			textColor: '#fff', fontFamily: 'sans-serif', pinnedTaskText: 'Read'
+		}));
+		engine.start();
+		expect(handlers.size).toBe(0);
+		present(true);
+		expect(session.playbackState).toBe('playing');
+		vi.advanceTimersByTime(1500);
+		const pause = handlers.get('pause')!;
+		pause();
+		vi.advanceTimersByTime(5000);
+		expect(video.paused).toBe(true);
+		expect(engine.getRemainingMs()).toBe(58_500);
+		expect(ctx.fillText).toHaveBeenCalledWith('00:59', 200, 75);
+		expect(ctx.fillText).toHaveBeenLastCalledWith('✓ Task: Read', 200, 140);
+		handlers.get('play')!();
+		expect(video.paused).toBe(false);
+		vi.advanceTimersByTime(500);
+		expect(engine.getRemainingMs()).toBe(58_000);
+		engine.pause();
+		expect(session.playbackState).toBe('paused');
+		engine.start();
+		vi.advanceTimersByTime(500);
+		expect(video.paused).toBe(false);
+		video.pause();
+		expect(video.paused).toBe(false);
+		present(false);
+		pause();
+		expect(engine.getState().status).toBe('running');
+		expect(handlers.size).toBe(0);
+		expect(session.playbackState).toBe('none');
+		engine.pause();
+		present(true);
+		expect(session.playbackState).toBe('paused');
+		cleanup();
+		expect(handlers.size).toBe(0);
+		expect(engine.getState().status).toBe('paused');
+		engine.destroy();
+		destroyPipRenderer(renderer);
+	});
+
+	it('keeps display-only playback when pause actions are rejected', () => {
+		mockCanvas();
+		const renderer = createPipRenderer()!;
+		renderer.video.play = vi.fn().mockResolvedValue(undefined);
+		const setActionHandler = vi.fn((action: string) => {
+			if (action === 'pause') throw new Error('Unsupported action');
+		});
+		vi.stubGlobal('navigator', { mediaSession: { setActionHandler } });
+		const engine = new TimerEngine({
+			workDurationMs: 60_000, pauseDurationMs: 120_000, autoStartPause: false
+		});
+		const cleanup = setupPipListeners(renderer, undefined, undefined, engine);
+		renderer.video.dispatchEvent(new Event('enterpictureinpicture'));
+		expect(setActionHandler).toHaveBeenCalledWith('play', null);
+		renderer.video.dispatchEvent(new Event('pause'));
+		expect(renderer.video.play).toHaveBeenCalled();
+		expect(engine.getState().status).toBe('idle');
+		cleanup();
+		engine.destroy();
+		destroyPipRenderer(renderer);
+	});
+
 	it('shows live time without animation frames and stops painting outside PiP', () => {
 		const { ctx } = mockCanvas();
 		const renderer = createPipRenderer();
